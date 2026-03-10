@@ -58,3 +58,6 @@ uploads/
 
 # Vercel
 .vercel
+
+# Bead project management
+.beads/

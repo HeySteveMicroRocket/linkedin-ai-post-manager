@@ -1,53 +1,132 @@
 # Docker Compose configuration for development environment
-version: '3.8'
+# Usage: docker-compose -f docker-compose.dev.yml up -d
+# 
+# Note: Ports are mapped to avoid common conflicts:
+#   - App: 3001 on host -> 3000 in container
+#   - Database: 5434 on host -> 5432 in container
+#   - Redis: 6381 on host -> 6379 in container
+# Update connection strings accordingly when connecting from host
 
 services:
+  # Main application service
   app:
     build:
       context: .
       dockerfile: Dockerfile.dev
+    container_name: linkedin-ai-post-manager-app
     ports:
-      - "3000:3000"
+      # Mapped to 3001 on host to avoid conflict with local dev server
+      - "3001:3000"
     environment:
       - NODE_ENV=development
       - PORT=3000
       - HOSTNAME=0.0.0.0
+      - DATABASE_URL=postgresql://postgres:postgres@db:5432/linkedin_ai_post_manager
+      - REDIS_URL=redis://redis:6379
+      - CHOKIDAR_USEPOLLING=true
+      - WATCHPACK_POLLING=true
     volumes:
+      # Mount source code for hot reload
       - .:/app
+      # Prevent overwriting node_modules with host's version
       - /app/node_modules
+      # Persist Next.js cache
+      - next_cache:/app/.next
+    networks:
+      - linkedin-network
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     restart: unless-stopped
     command: npm run dev
 
+  # PostgreSQL database service
   db:
     image: postgres:16-alpine
+    container_name: linkedin-ai-post-manager-db
     ports:
-      - "5432:5432"
+      # Mapped to 5434 on host to avoid common conflicts
+      - "5434:5432"
     environment:
       - POSTGRES_USER=postgres
       - POSTGRES_PASSWORD=postgres
       - POSTGRES_DB=linkedin_ai_post_manager
     volumes:
+      # Persist database data
       - postgres_data:/var/lib/postgresql/data
+      # Mount initialization scripts
+      - ./scripts/init-db.sql:/docker-entrypoint-initdb.d/init-db.sql:ro
+    networks:
+      - linkedin-network
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d linkedin_ai_post_manager"]
       interval: 10s
       timeout: 5s
       retries: 5
+      start_period: 10s
 
+  # Redis cache service
   redis:
     image: redis:7-alpine
+    container_name: linkedin-ai-post-manager-redis
     ports:
-      - "6379:6379"
+      # Mapped to 6381 on host to avoid common conflicts
+      - "6381:6379"
     volumes:
+      # Persist Redis data
       - redis_data:/data
+    networks:
+      - linkedin-network
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s
       timeout: 5s
       retries: 5
+      start_period: 5s
+    command: redis-server --appendonly yes
+
+  # Adminer - Database management UI (optional, useful for development)
+  adminer:
+    image: adminer:latest
+    container_name: linkedin-ai-post-manager-adminer
+    ports:
+      - "8082:8080"
+    networks:
+      - linkedin-network
+    depends_on:
+      - db
+    restart: unless-stopped
+    profiles:
+      - admin
+
+  # Redis Commander - Redis management UI (optional, useful for development)
+  redis-commander:
+    image: rediscommander/redis-commander:latest
+    container_name: linkedin-ai-post-manager-redis-ui
+    ports:
+      - "8083:8081"
+    environment:
+      - REDIS_HOSTS=local:redis:6379
+    networks:
+      - linkedin-network
+    depends_on:
+      - redis
+    restart: unless-stopped
+    profiles:
+      - admin
+
+networks:
+  linkedin-network:
+    driver: bridge
 
 volumes:
   postgres_data:
+    driver: local
   redis_data:
+    driver: local
+  next_cache:
+    driver: local

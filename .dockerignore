@@ -1,16 +1,18 @@
 # Dependencies
 node_modules
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
 
 # Build outputs
 .next
 out
 build
+dist
 
 # Logs
+logs
 *.log
-npm-debug.log*
-.yarn-debug.log*
-.yarn-error.log*
 
 # IDE and editor files
 .vscode
@@ -22,11 +24,17 @@ npm-debug.log*
 # OS files
 .DS_Store
 Thumbs.db
+ehthumbs.db
 
-# Test files
+# Test files and coverage
 tests
+__tests__
+__mocks__
 *.test.ts
 *.test.tsx
+*.spec.ts
+*.spec.tsx
+coverage
 
 # Development files
 .env
@@ -34,6 +42,7 @@ tests
 .env.development.local
 .env.test.local
 .env.production.local
+.env*.local
 
 # Git
 .git
@@ -43,8 +52,22 @@ tests
 README.md
 LICENSE
 docs
+*.md
 
 # Docker files (don't copy docker-related files into the image)
-Dockerfile
-docker-compose.yml
+Dockerfile*
+docker-compose*.yml
 .dockerignore
+
+# CI/CD
+.github
+.gitlab-ci.yml
+.travis.yml
+
+# Beads task management
+.beads
+
+# Misc
+*.tsbuildinfo
+.eslintcache
+.prettierignore

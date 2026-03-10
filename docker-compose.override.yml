@@ -1,0 +1,16 @@
+# Docker Compose override for local development
+# This file is automatically loaded by docker-compose when running 'docker-compose up'
+# It extends the base configuration
+
+services:
+  app:
+    volumes:
+      # Mount source code for hot reload
+      - .:/app
+      - /app/node_modules
+    environment:
+      - NODE_ENV=development
+      - DEBUG=app:*
+    ports:
+      - "3000:3000"
+      - "9229:9229"
